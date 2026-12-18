@@ -1,0 +1,39 @@
+"""
+Unduh titik cafe dari OpenStreetMap (Overpass API) untuk area studi Yogyakarta-Sleman
+dan simpan sebagai Shapefile (EPSG:4326) untuk QGIS.
+Jalankan di komputer Anda (butuh internet):
+    pip install requests geopandas shapely
+    python ambil_cafe_osm.py
+"""
+import requests, geopandas as gpd
+from shapely.geometry import Point
+
+# Bounding box ROI dari KML Anda (S, W, N, E)
+S, W, N, E = -7.8036, 110.3278, -7.6870, 110.4317   # diperluas hingga UII Kaliurang
+URL = "https://overpass-api.de/api/interpreter"
+Q = f"""
+[out:json][timeout:180];
+(
+  nwr["amenity"="cafe"]({S},{W},{N},{E});
+  nwr["cuisine"="coffee_shop"]({S},{W},{N},{E});
+  nwr["shop"="coffee"]({S},{W},{N},{E});
+);
+out center tags;
+"""
+r = requests.post(URL, data={"data": Q}, timeout=240); r.raise_for_status()
+rows = []
+for el in r.json()["elements"]:
+    if el["type"] == "node": lon, lat = el["lon"], el["lat"]
+    else:
+        c = el.get("center");
+        if not c: continue
+        lon, lat = c["lon"], c["lat"]
+    t = el.get("tags", {})
+    rows.append(dict(osm_id=el["id"], osm_type=el["type"], nama=t.get("name"),
+        amenity=t.get("amenity"), cuisine=t.get("cuisine"), buka=t.get("opening_hours"),
+        alamat=t.get("addr:street"), wifi=t.get("internet_access"),
+        outdoor=t.get("outdoor_seating"), geometry=Point(lon, lat)))
+g = gpd.GeoDataFrame(rows, crs=4326)
+g.to_file("cafe_osm.shp")          # nama kolom dipotong 10 karakter (batas SHP)
+g.to_file("cafe_osm.gpkg", driver="GPKG")  # versi tanpa batas kolom
+print(len(g), "cafe disimpan")

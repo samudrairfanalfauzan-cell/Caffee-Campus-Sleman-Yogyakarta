@@ -1,0 +1,7 @@
+[out:json][timeout:180];
+(
+  nwr["amenity"="cafe"]({{bbox}});
+  nwr["cuisine"="coffee_shop"]({{bbox}});
+  nwr["shop"="coffee"]({{bbox}});
+);
+out center;
